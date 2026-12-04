@@ -1,8 +1,12 @@
+import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import pytest
 from pydantic import UUID4
+from sqlalchemy import event
 
+from mealie.db.db_setup import engine as db_engine
 from mealie.schema.household.webhook import WebhookSave, WebhookType
 from mealie.services.event_bus_service.event_bus_listeners import WebhookEventListener
 from mealie.services.event_bus_service.event_types import (
@@ -12,6 +16,7 @@ from mealie.services.event_bus_service.event_types import (
     EventTypes,
     EventWebhookData,
 )
+from mealie.services.event_bus_service.publisher import WebhookPublisher
 from tests.utils import random_string
 from tests.utils.factories import random_bool
 from tests.utils.fixture_schemas import TestUser
@@ -348,3 +353,93 @@ def test_get_meals_by_date_range_skips_week_entries(unique_user: TestUser):
 
     finally:
         meal_repo.delete(week_meal.id)
+
+
+def test_webhook_delivery_runs_without_checked_out_connection(unique_user: TestUser, monkeypatch: pytest.MonkeyPatch):
+    """Regression for pool exhaustion: the mealplan webhook flow reads the
+    meal entries inside a short session and the blocking webhook HTTP delivery
+    must run only AFTER that session is closed, so the pool has zero checked-out
+    connections while the external step blocks."""
+
+    database = unique_user.repos
+    start = datetime.now(UTC) - timedelta(days=1)
+    end = datetime.now(UTC) + timedelta(minutes=5)
+
+    webhook = webhook_factory(
+        group_id=unique_user.group_id,
+        household_id=unique_user.household_id,
+        enabled=True,
+        url="http://127.0.0.1:55991/hook",
+        scheduled_time=end,
+    )
+    created_webhook = database.webhooks.create(webhook)
+
+    # A meal entry inside the window makes the mealplan event carry a body and
+    # forces the listener's date-range read before delivery.
+    meal = database.meals.create(
+        {
+            "date": datetime.now(UTC).date(),
+            "entry_type": "lunch",
+            "title": "Benchmark Release Meal",
+            "text": "test",
+            "group_id": unique_user.group_id,
+            "household_id": unique_user.household_id,
+            "user_id": unique_user.user_id,
+        }
+    )
+
+    gauge = {"active": 0, "peak": 0}
+
+    def _on_checkout(*_args: object) -> None:
+        gauge["active"] += 1
+        gauge["peak"] = max(gauge["peak"], gauge["active"])
+
+    def _on_checkin(*_args: object) -> None:
+        gauge["active"] = max(0, gauge["active"] - 1)
+
+    observed: dict[str, object] = {}
+
+    def _fake_publish(self: WebhookPublisher, event: Event, urls: list[str]) -> None:
+        observed["checked_out"] = gauge["active"]
+        observed["urls"] = list(urls)
+        # Simulate the blocking external webhook delivery.
+        time.sleep(0.05)
+
+    event.listen(db_engine.pool, "checkout", _on_checkout)
+    event.listen(db_engine.pool, "checkin", _on_checkin)
+    monkeypatch.setattr(WebhookPublisher, "publish", _fake_publish)
+
+    try:
+        listener = WebhookEventListener(UUID(unique_user.group_id), UUID(unique_user.household_id))
+        subscribers = listener.get_scheduled_webhooks(start, end)
+
+        # Other tests in this module share the module-scoped unique_user and may
+        # leave webhook rows behind; only assert on the row this test created.
+        mine = [webhook_out for webhook_out in subscribers if webhook_out.id == created_webhook.id]
+        assert len(mine) == 1
+
+        event_data = EventWebhookData(
+            webhook_start_dt=start,
+            webhook_end_dt=end,
+            document_type=EventDocumentType.mealplan,
+            operation="create",
+        )
+        evt = Event(
+            event_type=EventTypes.webhook_task,
+            document_data=event_data,
+            message=EventBusMessage(title="release-check"),
+            integration_id="00000000-0000-0000-0000-000000000000",
+        )
+
+        listener.publish_to_subscribers(evt, subscribers)
+
+        # The blocking delivery itself must not hold a pooled connection.
+        assert observed["checked_out"] == 0
+        assert created_webhook.url in observed["urls"]
+        assert gauge["active"] == 0
+        assert evt.document_data.webhook_body is not None and len(evt.document_data.webhook_body) >= 1
+    finally:
+        event.remove(db_engine.pool, "checkout", _on_checkout)
+        event.remove(db_engine.pool, "checkin", _on_checkin)
+        database.webhooks.delete(created_webhook.id)
+        database.meals.delete(meal.id)

@@ -47,7 +47,12 @@ class ReadWebhookController(BaseUserController):
 
         start_time = datetime.min.time()
         start_dt = datetime.combine(datetime.now(UTC).date(), start_time)
-        post_group_webhooks(start_dt=start_dt, group_id=self.group.id, household_id=self.household.id)
+        # Use the authenticated user's own group/household ids directly. Going
+        # through self.group/self.household would run extra read queries on the
+        # request session and leave its read transaction (and pool connection)
+        # open for the whole synchronous webhook fan-out, which includes
+        # blocking HTTP delivery.
+        post_group_webhooks(start_dt=start_dt, group_id=self.group_id, household_id=self.household_id)
 
     @router.get("/{item_id}", response_model=WebhookOut, dependencies=[require(Perm.HOUSEHOLD_MANAGE)])
     def get_one(self, item_id: UUID4):
@@ -56,6 +61,10 @@ class ReadWebhookController(BaseUserController):
     @router.post("/{item_id}/test", dependencies=[require(Perm.HOUSEHOLD_MANAGE)])
     def test_one(self, item_id: UUID4, bg_tasks: BackgroundTasks):
         webhook = self.mixins.get_one(item_id)
+        # webhook is a detached WebhookOut. Close the request read transaction
+        # now so its pool connection is released before the background delivery
+        # (FastAPI runs BackgroundTasks before tearing down yield dependencies).
+        self.session.commit()
         bg_tasks.add_task(post_test_webhook, webhook, "Test Webhook")
 
     @router.put("/{item_id}", response_model=WebhookOut, dependencies=[require(Perm.HOUSEHOLD_MANAGE)])

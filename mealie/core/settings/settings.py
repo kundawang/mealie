@@ -309,6 +309,17 @@ class AppSettings(AppLoggingSettings):
 
     SQLITE_MIGRATE_JOURNAL_WAL: bool = False
 
+    # PostgreSQL connection pool (SQLAlchemy QueuePool). The application only
+    # checks out a connection for the duration of a persistence unit; keep
+    # DB_POOL_SIZE + DB_MAX_OVERFLOW within PostgreSQL's max_connections minus
+    # headroom for migrations, backups and other clients. Small values are also
+    # useful for reproducible concurrency benchmarks. DB_POOL_RECYCLE=-1 keeps
+    # SQLAlchemy's default (no age-based recycle; pool_pre_ping is enabled).
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_TIMEOUT: float = 30.0
+    DB_POOL_RECYCLE: int = -1
+
     @property
     def DB_URL(self) -> str | None:
         return self.DB_PROVIDER.db_url if self.DB_PROVIDER else None

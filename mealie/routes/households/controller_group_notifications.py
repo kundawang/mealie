@@ -115,6 +115,11 @@ class GroupEventsNotifierController(BaseUserController):
         if item is None:
             raise not_found()
 
+        # The notification is a detached schema; end the read transaction and
+        # return the pooled connection before the blocking Apprise delivery
+        # (which can take seconds across SMTP/HTTP/push protocols).
+        self.session.commit()
+
         event_type = EventTypes.test_message
         test_event = Event(
             message=EventBusMessage.from_type(

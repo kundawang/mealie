@@ -121,3 +121,7 @@ class GroupRecipeActionController(BaseUserController):
             allow_hosts=settings.http_allow_list,
             deny_hosts=settings.http_disallow_list,
         )
+        # All data handed to the background task is plain/serialized. End the
+        # request read transaction so the connection is released while the
+        # blocking HTTP trigger runs in the background.
+        self.session.commit()
