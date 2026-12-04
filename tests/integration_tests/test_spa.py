@@ -293,6 +293,46 @@ async def test_spa_service_shared_recipe_with_meta_invalid_data(unique_user: Tes
     assert response.status_code == 404
 
 
+@pytest.mark.asyncio
+async def test_spa_service_shared_recipe_with_meta_capped_token_with_remaining_uses(unique_user: TestUser):
+    group = unique_user.repos.groups.get_by_slug_or_id(unique_user.group_id)
+    assert group
+    recipe = create_recipe(unique_user)
+
+    token = unique_user.repos.recipe_share_tokens.create(
+        RecipeShareTokenSave(
+            recipe_id=recipe.id,
+            group_id=unique_user.group_id,
+            max_uses=3,
+        )
+    )
+
+    response = await spa.serve_shared_recipe_with_meta(group.slug, token.id, session=unique_user.repos.session)
+    assert response.status_code == 200
+    assert recipe.name in response.body.decode()
+
+
+@pytest.mark.asyncio
+async def test_spa_service_shared_recipe_with_meta_exhausted_token_returns_404(unique_user: TestUser):
+    group = unique_user.repos.groups.get_by_slug_or_id(unique_user.group_id)
+    assert group
+    recipe = create_recipe(unique_user)
+
+    token = unique_user.repos.recipe_share_tokens.create(
+        RecipeShareTokenSave(
+            recipe_id=recipe.id,
+            group_id=unique_user.group_id,
+            max_uses=1,
+        )
+    )
+    # The single allowed read has already been consumed through the atomic claim.
+    assert unique_user.repos.recipe_share_tokens.claim_access(token.id) is True
+
+    response = await spa.serve_shared_recipe_with_meta(group.slug, token.id, session=unique_user.repos.session)
+    assert response.status_code == 404
+    assert recipe.name not in response.body.decode()
+
+
 @pytest.mark.parametrize(
     "malicious_content",
     [

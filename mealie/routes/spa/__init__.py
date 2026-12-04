@@ -262,7 +262,9 @@ async def serve_shared_recipe_with_meta(group_slug: str, token_id: str, session:
     try:
         public_repos = AllRepositories(session, group_id=None)
         token_summary = public_repos.recipe_share_tokens.get_one(token_id)
-        if token_summary is None or token_summary.is_expired:
+        if token_summary is None or token_summary.is_expired or token_summary.is_exhausted:
+            # The HTML shell must not embed recipe data for a link that the data
+            # API would refuse. All failure modes render the same 404 shell.
             raise Exception("Token Not Found")
 
         return Response(content_with_meta(group_slug, token_summary.recipe), media_type="text/html")

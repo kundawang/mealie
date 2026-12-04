@@ -79,6 +79,7 @@ from .repository_generic import GroupRepositoryGeneric, HouseholdRepositoryGener
 from .repository_group import RepositoryGroup
 from .repository_meals import RepositoryMeals
 from .repository_recipes import RepositoryRecipes
+from .repository_share_tokens import RepositoryRecipeShareTokens
 from .repository_shopping_list import RepositoryShoppingList
 from .repository_users import RepositoryUserRatings, RepositoryUsers
 
@@ -317,8 +318,8 @@ class AllRepositories:
         return RepositoryTags(self.session, PK_ID, Tag, TagOut, group_id=self.group_id)
 
     @cached_property
-    def recipe_share_tokens(self) -> GroupRepositoryGeneric[RecipeShareTokenOut, RecipeShareTokenModel]:
-        return GroupRepositoryGeneric(
+    def recipe_share_tokens(self) -> RepositoryRecipeShareTokens:
+        return RepositoryRecipeShareTokens(
             self.session, PK_ID, RecipeShareTokenModel, RecipeShareTokenOut, group_id=self.group_id
         )
 

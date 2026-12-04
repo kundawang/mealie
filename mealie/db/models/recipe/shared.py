@@ -29,6 +29,15 @@ class RecipeShareTokenModel(SqlAlchemyBase, BaseMixins):
 
     expires_at: FilterableColumn[datetime] = mapped_column(NaiveDateTime, nullable=False)
 
+    # Optional cap on the number of complete recipe reads this token may serve.
+    # NULL means an unlimited token (the historical behavior for all existing tokens).
+    max_uses: Mapped[int | None] = mapped_column(sa.Integer, nullable=True, default=None)
+
+    # Number of recipe reads already consumed by this token. The atomic claim in
+    # RepositoryRecipeShareTokens increments this under a conditional UPDATE so
+    # concurrent reads can never push the count past max_uses.
+    use_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0, server_default="0")
+
     @auto_init()
     def __init__(self, **_) -> None:
         pass

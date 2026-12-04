@@ -61,6 +61,18 @@
               @update:model-value="datePickerMenu = false"
             />
           </v-menu>
+
+          <v-select
+            v-model="maxUses"
+            class="mt-4"
+            :items="maxUsesOptions"
+            item-title="title"
+            item-value="value"
+            :label="$t('recipe-share.max-uses')"
+            :hint="$t('recipe-share.max-uses-hint')"
+            persistent-hint
+            :prepend-icon="$globals.icons.link"
+          />
         </v-card-text>
         <v-card-actions class="justify-end">
           <BaseButton
@@ -92,6 +104,23 @@
               <v-list-item-title class="text-wrap">
                 {{ $t("recipe-share.expires-at") + ' ' + $d(new Date(token.expiresAt!)) }}
               </v-list-item-title>
+              <v-list-item-subtitle class="text-wrap">
+                <span
+                  v-if="token.maxUses != null && isTokenExhausted(token)"
+                  class="text-error font-weight-bold"
+                >
+                  {{ $t("recipe-share.uses-exhausted") }}
+                </span>
+                <span
+                  v-else-if="token.maxUses != null"
+                  :class="remainingUses(token) <= 1 ? 'text-warning' : 'text-medium-emphasis'"
+                >
+                  {{ $t("recipe-share.remaining-uses", { remaining: remainingUses(token), max: token.maxUses }) }}
+                </span>
+                <span v-else>
+                  {{ $t("recipe-share.unlimited-uses") }}
+                </span>
+              </v-list-item-subtitle>
             </div>
 
             <v-btn
@@ -135,7 +164,7 @@
 <script setup lang="ts">
 import { useClipboard, useShare, whenever } from "@vueuse/core";
 import { renderSVG } from "uqr";
-import type { RecipeShareTokenOut } from "~/lib/api/types/recipe";
+import type { RecipeShareTokenCreate, RecipeShareTokenOut } from "~/lib/api/types/recipe";
 import { useUserApi } from "~/composables/api";
 import { useHouseholdSelf } from "~/composables/use-households";
 import { alert } from "~/composables/use-toast";
@@ -150,8 +179,17 @@ const dialog = defineModel<boolean>({ default: false });
 
 const datePickerMenu = ref(false);
 const expirationDate = ref(new Date(Date.now() - new Date().getTimezoneOffset() * 60000));
+// 0 is the select's sentinel for "unlimited"; the API represents unlimited as null/omitted.
+const maxUses = ref(0);
 const tokens = ref<RecipeShareTokenOut[]>([]);
 const qrCodeToken = ref<string | null>(null);
+
+const i18n = useI18n();
+
+const maxUsesOptions = computed(() => [
+  { title: i18n.t("recipe-share.unlimited-uses") as string, value: 0 },
+  ...[1, 3, 5, 10, 25].map(value => ({ title: String(value), value })),
+]);
 
 whenever(
   () => dialog.value,
@@ -159,12 +197,12 @@ whenever(
     // Set expiration date to today + 30 Days
     const today = new Date();
     expirationDate.value = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+    maxUses.value = 0;
     qrCodeToken.value = null;
     refreshTokens();
   },
 );
 
-const i18n = useI18n();
 const auth = useMealieAuth();
 const { household } = useHouseholdSelf();
 const route = useRoute();
@@ -180,15 +218,32 @@ const firstDayOfWeek = computed(() => {
 const userApi = useUserApi();
 
 async function createNewToken() {
-  // Convert expiration date to timestamp
-  const { data } = await userApi.recipes.share.createOne({
+  // Convert expiration date to timestamp. maxUses omitted (null/undefined) keeps
+  // the token unlimited, matching the historical behavior.
+  const payload: RecipeShareTokenCreate = {
     recipeId: props.recipeId,
     expiresAt: expirationDate.value.toISOString(),
-  });
+  };
+  if (maxUses.value > 0) {
+    payload.maxUses = maxUses.value;
+  }
+
+  const { data } = await userApi.recipes.share.createOne(payload);
 
   if (data) {
     tokens.value.push(data);
   }
+}
+
+function remainingUses(token: RecipeShareTokenOut): number {
+  if (token.maxUses == null) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return Math.max(0, token.maxUses - token.useCount);
+}
+
+function isTokenExhausted(token: RecipeShareTokenOut): boolean {
+  return token.maxUses != null && token.useCount >= token.maxUses;
 }
 
 async function deleteToken(id: string) {

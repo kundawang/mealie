@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from pydantic import UUID4, ConfigDict, Field
+from pydantic import UUID4, ConfigDict, Field, computed_field
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
@@ -18,6 +18,9 @@ def defaut_expires_at_time() -> datetime:
 class RecipeShareTokenCreate(MealieModel):
     recipe_id: UUID4
     expires_at: datetime = Field(default_factory=defaut_expires_at_time)
+    # Optional maximum number of complete recipe reads the link may serve.
+    # None (the default) keeps the historical unlimited-token behavior.
+    max_uses: int | None = Field(default=None, ge=1)
 
     @property
     def is_expired(self) -> bool:
@@ -31,7 +34,21 @@ class RecipeShareTokenSave(RecipeShareTokenCreate):
 class RecipeShareTokenSummary(RecipeShareTokenSave, MealieOutModel):
     id: UUID4
     created_at: datetime
+    # Number of recipe reads already consumed; paired with max_uses to show remaining.
+    use_count: int = 0
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field  # type: ignore[prop-decorator,misc]
+    @property
+    def remaining_uses(self) -> int | None:
+        """Uses left before the token stops serving. None means unlimited."""
+        if self.max_uses is None:
+            return None
+        return max(0, self.max_uses - self.use_count)
+
+    @property
+    def is_exhausted(self) -> bool:
+        return self.max_uses is not None and self.use_count >= self.max_uses
 
 
 class RecipeShareTokenOut(RecipeShareTokenSummary):

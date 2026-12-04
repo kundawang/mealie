@@ -1194,7 +1194,15 @@
     "expires-at": "Expires At",
     "show-qr-code": "Show QR Code",
     "scan-qr-code": "Scan with a phone camera to open this recipe",
-    "recipe-link-copied-message": "Recipe link copied to clipboard"
+    "recipe-link-copied-message": "Recipe link copied to clipboard",
+    "max-uses": "Maximum opens",
+    "max-uses-hint": "Limit how many times this link can be opened; choose Unlimited for no cap",
+    "unlimited-uses": "Unlimited",
+    "remaining-uses": "{remaining} of {max} opens remaining",
+    "uses-exhausted": "All opens used",
+    "link-unavailable-title": "Link unavailable",
+    "link-unavailable-message": "This share link is no longer available. It may have expired, been revoked by the owner, or reached its open limit.",
+    "back-to-home": "Go to Mealie home"
   },
   "banner-experimental": {
     "title": "Experimental Feature",

@@ -486,26 +486,34 @@ export interface RecipeOut {
 export interface RecipeShareTokenCreate {
   recipeId: string;
   expiresAt?: string;
+  maxUses?: number | null;
 }
 export interface RecipeShareTokenOut {
   recipeId: string;
   expiresAt: string;
+  maxUses: number | null;
   groupId: string;
   id: string;
   createdAt: string;
+  useCount: number;
   recipe: RecipeOut;
+  remainingUses: number | null;
 }
 export interface RecipeShareTokenSave {
   recipeId: string;
   expiresAt?: string;
+  maxUses?: number | null;
   groupId: string;
 }
 export interface RecipeShareTokenSummary {
   recipeId: string;
   expiresAt: string;
+  maxUses: number | null;
   groupId: string;
   id: string;
   createdAt: string;
+  useCount: number;
+  remainingUses: number | null;
 }
 export interface RecipeSuggestionQuery {
   orderBy?: string | null;
