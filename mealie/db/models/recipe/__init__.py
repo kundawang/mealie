@@ -1,6 +1,7 @@
 from .api_extras import *
 from .assets import *
 from .category import *
+from .change_proposal import *
 from .comment import *
 from .ingredient import *
 from .instruction import *

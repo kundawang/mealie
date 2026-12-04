@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from ..household import Household, ShoppingListItemRecipeReference, ShoppingListRecipeReference
     from ..users import User
     from . import Category, Tag, Tool
+    from .change_proposal import RecipeChangeProposalModel
 
 
 class RecipeModel(SqlAlchemyBase, BaseMixins):
@@ -131,6 +132,13 @@ class RecipeModel(SqlAlchemyBase, BaseMixins):
         "RecipeComment", back_populates="recipe", cascade="all, delete, delete-orphan"
     )
 
+    change_proposals: Mapped[list[RecipeChangeProposalModel]] = orm.relationship(
+        "RecipeChangeProposalModel",
+        back_populates="recipe",
+        cascade="all, delete, delete-orphan",
+        foreign_keys="RecipeChangeProposalModel.recipe_id",
+    )
+
     timeline_events: Mapped[list[RecipeTimelineEvent]] = orm.relationship(
         "RecipeTimelineEvent", back_populates="recipe", cascade="all, delete, delete-orphan"
     )
@@ -163,6 +171,10 @@ class RecipeModel(SqlAlchemyBase, BaseMixins):
         back_populates="recipe",
         cascade="all, delete-orphan",
     )
+
+    # Optimistic-concurrency version, bumped on every accepted edit. Change proposals pin
+    # the version they were based on so an accept can reject proposals stale-edited in between.
+    version: FilterableColumn[int] = mapped_column(sa.Integer, nullable=False, default=1, server_default="1")
 
     # Automatically updated by sqlalchemy event, do not write to this manually
     name_normalized: FilterableColumn[str] = mapped_column(sa.String, nullable=False, index=True)

@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from mealie.db.models.household import Household, HouseholdToRecipe
 from mealie.db.models.recipe.category import Category
+from mealie.db.models.recipe.change_proposal import RecipeChangeProposalModel
 from mealie.db.models.recipe.ingredient import RecipeIngredientModel, RecipeIngredientSubstitutionModel
 from mealie.db.models.recipe.recipe import RecipeModel
 from mealie.db.models.recipe.tag import Tag
@@ -312,7 +313,12 @@ class RepositoryRecipes(RecipeSuggestionMixin, HouseholdRepositoryGeneric[Recipe
 
         raise RuntimeError(f"Failed to resolve organizer '{name}' after {max_attempts} attempts")
 
-    def update(self, match_value: str | int | UUID4, new_data: dict | RecipeOut | RecipeDraft) -> RecipeOut:  # type: ignore[override]
+    def update(
+        self,
+        match_value: str | int | UUID4,
+        new_data: dict | RecipeOut | RecipeDraft,
+        exclude_proposal_id: UUID4 | None = None,
+    ) -> RecipeOut:  # type: ignore[override]
         new_data = new_data if isinstance(new_data, dict) else new_data.model_dump()
         entry = self._query_one(match_value=match_value)
 
@@ -322,6 +328,10 @@ class RepositoryRecipes(RecipeSuggestionMixin, HouseholdRepositoryGeneric[Recipe
         # Never let a payload move the row onto another recipe, or out of this group.
         new_data["id"] = entry.id
         new_data["group_id"] = entry.group_id
+
+        # The version is server-owned: payloads can't set it, and every successful update
+        # bumps it below so pending change proposals against the old version go stale.
+        new_data.pop("version", None)
 
         # Ownership may be reassigned by the payload (validated by RecipeService);
         # a missing or null owner/household keeps the stored one, so payloads that
@@ -367,6 +377,19 @@ class RepositoryRecipes(RecipeSuggestionMixin, HouseholdRepositoryGeneric[Recipe
             new_data[field] = resolved
 
         entry.update(session=self.session, **new_data)
+
+        # Every accepted edit advances the recipe's version and invalidates change proposals
+        # based on the previous one. Both happen in this transaction, so a proposal can never
+        # be accepted against a recipe that has since moved on. When the edit itself applies a
+        # proposal, that row is excluded here so the service can mark it `accepted` instead.
+        entry.version = (entry.version or 1) + 1
+        stale_filter = [
+            RecipeChangeProposalModel.recipe_id == entry.id,
+            RecipeChangeProposalModel.status == "pending",
+        ]
+        if exclude_proposal_id is not None:
+            stale_filter.append(RecipeChangeProposalModel.id != exclude_proposal_id)
+        self.session.execute(sa.update(RecipeChangeProposalModel).where(*stale_filter).values(status="stale"))
         self.session.commit()
         return self.schema.model_validate(entry)
 

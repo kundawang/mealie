@@ -766,7 +766,12 @@ class RecipeService(RecipeServiceBase):
 
         return update_data
 
-    def update_one(self, slug_or_id: str | UUID, update_data: RecipeDraft) -> RecipeOut:
+    def update_one(
+        self,
+        slug_or_id: str | UUID,
+        update_data: RecipeDraft,
+        exclude_proposal_id: UUID | None = None,
+    ) -> RecipeOut:
         recipe = self._pre_update_check(slug_or_id, update_data)
 
         # A PUT replaces the whole recipe, so a body that omits the name would blank it out.
@@ -782,7 +787,7 @@ class RecipeService(RecipeServiceBase):
         update_data = self._resolve_ingredient_sub_recipes(update_data)
         update_data = self._validate_reassignment(recipe, update_data)
 
-        new_data = self.group_recipes.update(recipe.slug, update_data)
+        new_data = self.group_recipes.update(recipe.slug, update_data, exclude_proposal_id=exclude_proposal_id)
         self.check_assets(new_data, recipe.slug)
         return new_data
 

@@ -20,6 +20,17 @@ from .recipe_bulk_actions import (
     ExportTypes,
 )
 from .recipe_category import CategoryWithRecipes, TagWithRecipes
+from .recipe_change_proposal import (
+    ChangeProposalStatus,
+    ChangeProposalUser,
+    RecipeChangeFieldDiff,
+    RecipeChangeProposalCreate,
+    RecipeChangeProposalDiff,
+    RecipeChangeProposalOut,
+    RecipeChangeProposalPagination,
+    RecipeChangeProposalReview,
+    RecipeChangeProposalSave,
+)
 from .recipe_comments import (
     RecipeCommentCreate,
     RecipeCommentOut,
@@ -110,6 +121,15 @@ from .recipe_tool import ToolWithRecipes
 from .request_helpers import RecipeDuplicate, UpdateImageResponse
 
 __all__ = [
+    "ChangeProposalStatus",
+    "ChangeProposalUser",
+    "RecipeChangeFieldDiff",
+    "RecipeChangeProposalCreate",
+    "RecipeChangeProposalDiff",
+    "RecipeChangeProposalOut",
+    "RecipeChangeProposalPagination",
+    "RecipeChangeProposalReview",
+    "RecipeChangeProposalSave",
     "ToolWithRecipes",
     "RecipeTimelineEventCreate",
     "RecipeTimelineEventIn",

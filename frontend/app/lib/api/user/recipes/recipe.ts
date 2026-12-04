@@ -3,6 +3,7 @@ import type { ReadyStateEvent, SSEvent } from "sse.js";
 import { BaseCRUDAPI } from "../../base/base-clients";
 import { route } from "../../base";
 import { CommentsApi } from "./recipe-comments";
+import { RecipeChangeProposalsApi } from "./recipe-change-proposals";
 import { RecipeShareApi } from "./recipe-share";
 import type {
   RecipeOut,
@@ -93,12 +94,14 @@ export class RecipeAPI extends BaseCRUDAPI<RecipeCreate, RecipeOut, RecipeDraft,
 
   comments: CommentsApi;
   share: RecipeShareApi;
+  changeProposals: RecipeChangeProposalsApi;
 
   constructor(requests: ApiRequestInstance) {
     super(requests);
 
     this.comments = new CommentsApi(requests);
     this.share = new RecipeShareApi(requests);
+    this.changeProposals = new RecipeChangeProposalsApi(requests);
   }
 
   getPdfUrl(recipeSlug: string) {

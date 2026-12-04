@@ -247,6 +247,9 @@ class RecipeSummary(MealieOutModel):
     household_id: UUID4
     group_id: UUID4
 
+    # Bumped on every accepted edit; change proposals pin the version they were based on
+    version: int = 1
+
     name: str
     slug: str
     image: str | None = None

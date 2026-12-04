@@ -177,6 +177,8 @@ recipes_bulk_actions_settings = "/api/recipes/bulk-actions/settings"
 """`/api/recipes/bulk-actions/settings`"""
 recipes_bulk_actions_tag = "/api/recipes/bulk-actions/tag"
 """`/api/recipes/bulk-actions/tag`"""
+recipes_change_proposals = "/api/recipes/change-proposals"
+"""`/api/recipes/change-proposals`"""
 recipes_create_ai = "/api/recipes/create/ai"
 """`/api/recipes/create/ai`"""
 recipes_create_ai_stream = "/api/recipes/create/ai/stream"
@@ -550,6 +552,31 @@ def organizers_tools_slug_tool_slug(tool_slug):
 def recipes_bulk_actions_export_export_id_download(export_id):
     """`/api/recipes/bulk-actions/export/{export_id}/download`"""
     return f"{prefix}/recipes/bulk-actions/export/{export_id}/download"
+
+
+def recipes_change_proposals_proposal_id(proposal_id):
+    """`/api/recipes/change-proposals/{proposal_id}`"""
+    return f"{prefix}/recipes/change-proposals/{proposal_id}"
+
+
+def recipes_change_proposals_proposal_id_accept(proposal_id):
+    """`/api/recipes/change-proposals/{proposal_id}/accept`"""
+    return f"{prefix}/recipes/change-proposals/{proposal_id}/accept"
+
+
+def recipes_change_proposals_proposal_id_diff(proposal_id):
+    """`/api/recipes/change-proposals/{proposal_id}/diff`"""
+    return f"{prefix}/recipes/change-proposals/{proposal_id}/diff"
+
+
+def recipes_change_proposals_proposal_id_reject(proposal_id):
+    """`/api/recipes/change-proposals/{proposal_id}/reject`"""
+    return f"{prefix}/recipes/change-proposals/{proposal_id}/reject"
+
+
+def recipes_change_proposals_proposal_id_withdraw(proposal_id):
+    """`/api/recipes/change-proposals/{proposal_id}/withdraw`"""
+    return f"{prefix}/recipes/change-proposals/{proposal_id}/withdraw"
 
 
 def recipes_shared_token_id(token_id):

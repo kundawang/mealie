@@ -27,6 +27,7 @@ from mealie.db.models.household.shopping_list import (
 )
 from mealie.db.models.household.webhooks import GroupWebhooksModel
 from mealie.db.models.recipe.category import Category, recipes_to_categories
+from mealie.db.models.recipe.change_proposal import RecipeChangeProposalModel
 from mealie.db.models.recipe.comment import RecipeComment
 from mealie.db.models.recipe.ingredient import IngredientFoodModel, IngredientUnitModel
 from mealie.db.models.recipe.labels import MultiPurposeLabel
@@ -43,6 +44,7 @@ from mealie.repos.repository_cookbooks import RepositoryCookbooks
 from mealie.repos.repository_foods import RepositoryFood
 from mealie.repos.repository_household import RepositoryHousehold, RepositoryHouseholdRecipes
 from mealie.repos.repository_meal_plan_rules import RepositoryMealPlanRules
+from mealie.repos.repository_recipe_change_proposals import RepositoryRecipeChangeProposals
 from mealie.repos.repository_units import RepositoryUnit
 from mealie.schema.cookbook.cookbook import CookBookOut
 from mealie.schema.group.ai_providers import AIPromptOverrideOut, AIProviderOut, AIProviderSettingsOut
@@ -65,6 +67,9 @@ from mealie.schema.labels import MultiPurposeLabelOut
 from mealie.schema.meal_plan.new_meal import PlanEntryOut
 from mealie.schema.meal_plan.plan_rules import PlanRulesOut
 from mealie.schema.recipe import RecipeCommentOut, RecipeOut
+from mealie.schema.recipe.recipe_change_proposal import (
+    RecipeChangeProposalOut,
+)
 from mealie.schema.recipe.recipe_ingredient import IngredientFoodOut, IngredientUnitOut
 from mealie.schema.recipe.recipe_organizers import CategoryOut, TagOut, ToolOut
 from mealie.schema.recipe.recipe_share_token import RecipeShareTokenOut
@@ -328,6 +333,17 @@ class AllRepositories:
         # this is a group repository, rather than a household repository.
         return GroupRepositoryGeneric(
             self.session, PK_ID, RecipeTimelineEvent, RecipeTimelineEventOut, group_id=self.group_id
+        )
+
+    @cached_property
+    def recipe_change_proposals(self) -> RepositoryRecipeChangeProposals:
+        # Proposals are visible to every household in the recipe's group, like the recipe itself.
+        return RepositoryRecipeChangeProposals(
+            self.session,
+            PK_ID,
+            RecipeChangeProposalModel,
+            RecipeChangeProposalOut,
+            group_id=self.group_id,
         )
 
     # ================================================================

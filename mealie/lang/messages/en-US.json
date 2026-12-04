@@ -63,6 +63,34 @@
             "reading-source-with-ai": "Reading source with AI...",
             "transcribing-audio-with-ai": "Transcribing audio with AI...",
             "translating-recipe": "Translating recipe..."
+        },
+        "change-proposals": {
+            "title": "Change Proposals",
+            "propose-changes": "Propose Changes",
+            "proposal-submitted": "Your change proposal was submitted",
+            "status": {
+                "pending": "Pending review",
+                "accepted": "Accepted",
+                "rejected": "Rejected",
+                "withdrawn": "Withdrawn",
+                "stale": "Stale — the recipe changed after this proposal"
+            },
+            "accept": "Accept proposal",
+            "reject": "Reject proposal",
+            "withdraw": "Withdraw proposal",
+            "review-note": "Review note",
+            "diff-title": "Proposed changes",
+            "locked-only": "Change proposals are only available on protected (locked) recipes.",
+            "owners-edit-directly": "Admins and recipe owners can edit this recipe directly.",
+            "stale-cannot-accept": "The recipe changed after this proposal was submitted, so it can no longer be accepted.",
+            "accept-success": "Proposal accepted and applied to the recipe",
+            "reject-success": "Proposal rejected; the recipe was not changed",
+            "withdraw-success": "Proposal withdrawn; the recipe was not changed",
+            "not-found": "Change proposal not found",
+            "already-resolved": "This proposal has already been resolved",
+            "not-author": "Only the member who submitted a proposal can withdraw it",
+            "reviewers-only": "Only an admin can review change proposals",
+            "author-left-group": "The proposal's author no longer has access to this group"
         }
     },
     "mealplan": {
