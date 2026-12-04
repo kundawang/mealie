@@ -10,6 +10,7 @@ from .auth import (
 )
 from .registration import UserRegistrationCreate
 from .user import (
+    ApiTokenScopeOut,
     ChangePassword,
     CreateToken,
     DeleteTokenResponse,
@@ -53,6 +54,7 @@ __all__ = [
     "Token",
     "TokenData",
     "UnlockResults",
+    "ApiTokenScopeOut",
     "ChangePassword",
     "CreateToken",
     "DeleteTokenResponse",

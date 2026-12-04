@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from mealie.core.dependencies import enforce_api_token_scopes
 
 from . import (
     admin,
@@ -17,7 +19,10 @@ from . import (
     validators,
 )
 
-router = APIRouter(prefix="/api")
+# The scope guard runs for every API request. It is a no-op for session auth and
+# legacy full-access tokens; scoped long-lived tokens are checked against the
+# route policy in mealie.core.token_scopes on every request.
+router = APIRouter(prefix="/api", dependencies=[Depends(enforce_api_token_scopes)])
 
 router.include_router(app.router)
 router.include_router(auth.router)

@@ -113,19 +113,29 @@ export interface WebhookCreate {
   webhookType?: WebhookType;
   scheduledTime: string;
 }
+export interface ApiTokenScopeOut {
+  key: string;
+  group: string;
+  label: string;
+  description: string;
+  implies: string[];
+}
 export interface LongLiveTokenCreateResponse {
   name: string;
   id: number;
   createdAt: string | null;
+  scopes: string[];
   token: string;
 }
 export interface LongLiveTokenIn {
   name: string;
   integrationId?: string;
+  scopes?: string[];
 }
 export interface LongLiveTokenInDB {
   name: string;
   integrationId?: string;
+  scopes: string[];
   userId: string;
   token: string;
   id: number;
@@ -163,6 +173,7 @@ export interface LongLiveTokenOut {
   name: string;
   id: number;
   createdAt: string | null;
+  scopes: string[];
 }
 export interface NativeOIDCTokenRequest {
   code: string;

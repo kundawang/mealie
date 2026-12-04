@@ -1,9 +1,10 @@
 import { BaseCRUDAPI } from "../base/base-clients";
 import type {
+  ApiTokenScopeOut,
   ChangePassword,
   DeleteTokenResponse,
+  LongLiveTokenCreateResponse,
   LongLiveTokenIn,
-  LongLiveTokenOut,
   ResetPassword,
   UserBase,
   UserIn,
@@ -40,6 +41,7 @@ const routes = {
   usersSelfRatingsId: (id: string) => `${prefix}/users/self/ratings/${id}`,
 
   usersApiTokens: `${prefix}/users/api-tokens`,
+  usersApiTokenScopes: `${prefix}/users/api-tokens/scopes`,
   usersApiTokensTokenId: (token_id: string | number) => `${prefix}/users/api-tokens/${token_id}`,
 };
 
@@ -79,8 +81,12 @@ export class UserApi extends BaseCRUDAPI<UserIn, UserOut, UserBase> {
     return await this.requests.put(routes.passwordChange, changePassword);
   }
 
+  async getApiTokenScopes() {
+    return await this.requests.get<ApiTokenScopeOut[]>(routes.usersApiTokenScopes);
+  }
+
   async createAPIToken(tokenName: LongLiveTokenIn) {
-    return await this.requests.post<LongLiveTokenOut>(routes.usersApiTokens, tokenName);
+    return await this.requests.post<LongLiveTokenCreateResponse>(routes.usersApiTokens, tokenName);
   }
 
   async deleteAPIToken(tokenId: number) {

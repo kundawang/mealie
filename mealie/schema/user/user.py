@@ -3,11 +3,12 @@ from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import UUID4, BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import UUID4, AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
 from mealie.core.config import get_app_dirs, get_app_settings
+from mealie.core.token_scopes import normalize_scopes
 from mealie.db.models.recipe.recipe import RecipeModel
 from mealie.db.models.users import User
 from mealie.db.models.users.user_to_recipe import UserToRecipe
@@ -29,17 +30,53 @@ settings = get_app_settings()
 class LongLiveTokenIn(MealieModel):
     name: str
     integration_id: str = DEFAULT_INTEGRATION_ID
+    # Empty/missing scopes mean a full-access token (legacy compatibility).
+    # ``permissions``/``scope`` are accepted as aliases for clients that use
+    # that vocabulary; values are normalized to canonical scope keys.
+    scopes: list[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("scopes", "scope", "permissions", "permission"),
+    )
+
+    @field_validator("scopes", mode="before")
+    @classmethod
+    def validate_token_scopes(cls, value: Any) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, str):
+            value = [part.strip() for part in value.split(",") if part.strip()]
+        if not isinstance(value, list | tuple):
+            raise ValueError("scopes must be a list of scope strings")
+        return normalize_scopes([str(scope) for scope in value])
 
 
 class LongLiveTokenOut(MealieOutModel):
     name: str
     id: int
     created_at: datetime | None = None
+    scopes: list[str] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("scopes", mode="before")
+    @classmethod
+    def none_scopes_to_empty_list(cls, value: Any) -> list[str]:
+        # Rows created before scopes existed store NULL and behave as full access.
+        return [] if value is None else list(value)
 
     @classmethod
     def loader_options(cls) -> list[LoaderOption]:
         return [joinedload(LongLiveToken.user)]
+
+
+class ApiTokenScopeOut(MealieOutModel):
+    """A selectable token scope exposed by the scope catalog endpoint."""
+
+    key: str
+    group: str
+    label: str
+    description: str
+    implies: list[str] = Field(default_factory=list)
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LongLiveTokenCreateResponse(LongLiveTokenOut):

@@ -2,7 +2,7 @@ import enum
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String, orm, select
+from sqlalchemy import JSON, Boolean, Enum, ForeignKey, Integer, String, orm, select
 from sqlalchemy.ext.associationproxy import AssociationProxy, association_proxy
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -29,16 +29,21 @@ class LongLiveToken(SqlAlchemyBase, BaseMixins):
     name: Mapped[str] = mapped_column(String, nullable=False)
     token: Mapped[str] = mapped_column(String, nullable=False, index=True)
 
+    # Canonical scope keys (see mealie.core.token_scopes). NULL/empty means
+    # a legacy/unscoped token with the owner's full permissions.
+    scopes: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+
     user_id: Mapped[GUID | None] = mapped_column(GUID, ForeignKey("users.id"), index=True)
     user: Mapped[User | None] = orm.relationship("User")
 
     group_id: AssociationProxy[GUID] = association_proxy("user", "group_id")
     household_id: AssociationProxy[GUID] = association_proxy("user", "household_id")
 
-    def __init__(self, name, token, user_id, **_) -> None:
+    def __init__(self, name, token, user_id, scopes: list[str] | None = None, **_) -> None:
         self.name = name
         self.token = token
         self.user_id = user_id
+        self.scopes = list(scopes) if scopes else None
 
 
 class AuthMethod(enum.Enum):

@@ -3,10 +3,12 @@ from datetime import timedelta
 from fastapi import HTTPException, status
 
 from mealie.core.security import create_access_token
+from mealie.core.token_scopes import SCOPE_CATALOG
 from mealie.routes._base import BaseUserController, controller
 from mealie.routes._base.permissions import forbidden
 from mealie.routes._base.routers import UserAPIRouter
 from mealie.schema.user import (
+    ApiTokenScopeOut,
     CreateToken,
     DeleteTokenResponse,
     LongLiveTokenCreateResponse,
@@ -19,6 +21,24 @@ router = UserAPIRouter(prefix="/users", tags=["Users: Tokens"])
 
 @controller(router)
 class UserApiTokensController(BaseUserController):
+    @router.get("/api-tokens/scopes", response_model=list[ApiTokenScopeOut])
+    def list_api_token_scopes(self):
+        """The scope catalog clients use to render the token permission picker.
+
+        This is metadata only: it never includes token values or token rows.
+        """
+
+        return [
+            ApiTokenScopeOut(
+                key=scope.key,
+                group=scope.group,
+                label=scope.label,
+                description=scope.description,
+                implies=list(scope.implies),
+            )
+            for scope in SCOPE_CATALOG
+        ]
+
     @router.post("/api-tokens", status_code=status.HTTP_201_CREATED, response_model=LongLiveTokenCreateResponse)
     def create_api_token(
         self,
@@ -40,6 +60,7 @@ class UserApiTokensController(BaseUserController):
             name=token_params.name,
             token=token,
             user_id=self.user.id,
+            scopes=token_params.scopes,
         )
 
         new_token_in_db = self.repos.api_tokens.create(token_model)

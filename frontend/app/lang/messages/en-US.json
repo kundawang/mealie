@@ -821,7 +821,24 @@
       "create-an-api-token": "Create an API Token",
       "token-name": "Token Name",
       "generate": "Generate",
-      "you-have-token-count": "You have no active tokens.|You have one active token.|You have {count} active tokens."
+      "you-have-token-count": "You have no active tokens.|You have one active token.|You have {count} active tokens.",
+      "scopes": {
+        "title": "Token permissions",
+        "hint": "Limit this token to the permissions the sync script needs. Every request is checked against both these scopes and your account's own permissions. Leave all boxes unchecked for a full-access token (older tokens keep full access).",
+        "full-access": "Full access",
+        "recipes-read": "Recipes — read-only",
+        "recipes-read-desc": "Read recipes, images, comments and recipe reference data.",
+        "recipes-write": "Recipes — read and write",
+        "recipes-write-desc": "Create, update, delete and import recipes. Includes read access.",
+        "shopping-lists-read": "Shopping lists — read-only",
+        "shopping-lists-read-desc": "Read shopping lists and their items.",
+        "shopping-lists-write": "Shopping lists — read and write",
+        "shopping-lists-write-desc": "Create, update and delete shopping lists and items. Includes read access.",
+        "meal-plans-read": "Meal plans — read-only",
+        "meal-plans-read-desc": "Read meal plans and their rules.",
+        "meal-plans-write": "Meal plans — read and write",
+        "meal-plans-write-desc": "Create, update and delete meal plans and rules. Includes read access."
+      }
     },
     "webhooks": {
       "webhook-url": "Webhook URL",

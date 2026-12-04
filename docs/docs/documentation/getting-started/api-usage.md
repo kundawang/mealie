@@ -4,6 +4,32 @@
 
 Mealie supports long-live api tokens in the user frontend. These can be created on the `/user/profile/api-tokens` page.
 
+### Scoped API Tokens
+
+When issuing a long-lived token to an integration such as a recipe sync script, you can restrict it to a set of **scopes** instead of granting the full permissions of the owning user. Choose scopes in the token creation form, or pass them when creating a token through the API:
+
+```json
+POST /api/users/api-tokens
+{
+  "name": "Recipe sync",
+  "scopes": ["recipes:read", "recipes:write", "shopping-lists:write"]
+}
+```
+
+The available scopes are listed by `GET /api/users/api-tokens/scopes`. The scopes used by the recipe-sync use case are:
+
+- `recipes:read` — read recipes and recipe reference data (categories, tags, tools, foods, units).
+- `recipes:write` — create, update, delete and import recipes; implies `recipes:read`.
+- `shopping-lists:read` — read shopping lists and items.
+- `shopping-lists:write` — create, update and delete shopping lists and items; implies `shopping-lists:read`.
+- `meal-plans:read` / `meal-plans:write` — meal plan access (write implies read).
+
+Administration scopes (`users:manage`, `groups:manage`, `households:manage`, `tokens:manage`, `admin:manage`, ...) cover account/member management and token lifecycle; the sync scopes above never include them.
+
+Authorization is enforced **server-side on every request** from the token's stored scopes together with the owning user's own permissions (admin flags, route permissions and group/household scoping). A scoped token therefore can never do more than its owner could in the UI — for example, an admin-owned `recipes:read` token still receives `403` on `DELETE /api/admin/users/{id}`. The client never declares the scope a request needs.
+
+Tokens created without a `scopes` list (including all tokens created before scopes existed) keep the original full-access behavior. Revoking a token (deleting it on the token page or `DELETE /api/users/api-tokens/{id}`) takes effect immediately: the next request with that token returns `401`. The plaintext token is returned only once, in the `201` creation response; token lists and the scope catalog never include token values.
+
 ## Key Components
 
 ### Exploring Your Local API

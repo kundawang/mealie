@@ -1,6 +1,7 @@
 import tempfile
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from shutil import rmtree
 from uuid import uuid4
@@ -15,8 +16,16 @@ from sqlalchemy.orm.session import Session
 from mealie.core import root_logger
 from mealie.core.config import get_app_dirs, get_app_settings
 from mealie.core.security.tokens import ALGORITHM
+from mealie.core.token_scopes import (
+    DENY_REQUIREMENT,
+    REQUIREMENT_ANY,
+    resolve_requirement,
+    scope_covers,
+    unrestricted_scopes,
+)
 from mealie.db.db_setup import generate_session
 from mealie.repos.all_repositories import get_repositories
+from mealie.schema.response import ErrorResponse
 from mealie.schema.user import PrivateUser, TokenData
 from mealie.schema.user.user import DEFAULT_INTEGRATION_ID, GroupOut
 
@@ -173,6 +182,102 @@ def validate_long_live_token(session: Session, client_token: str, user_id: str) 
     except IndexError as e:
         session.rollback()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED) from e
+
+
+@dataclass(frozen=True)
+class ApiTokenPrincipal:
+    """The long-lived API token resolved for the current request.
+
+    ``scopes`` is ``None`` for legacy/unscoped/wildcard tokens, which keep the
+    owner's full permissions. Otherwise it is the frozen set of canonical scope
+    keys stored on the token row.
+    """
+
+    token_id: int
+    scopes: frozenset[str] | None
+
+
+def get_api_token_principal(
+    token: str = Depends(get_auth_token),
+    session: Session = Depends(generate_session),
+) -> ApiTokenPrincipal | None:
+    """Resolve the long-lived token behind the request and its granted scopes.
+
+    Returns ``None`` for browser/session JWTs and short-lived access tokens (which
+    carry no ``long_token`` claim), for undecodable tokens, and for long tokens
+    whose row no longer exists -- i.e. revoked tokens. In the revoked/invalid
+    cases the regular ``get_current_user`` dependency fails the request with 401;
+    the scope guard deliberately does not shadow that response.
+    """
+
+    try:
+        payload = jwt.decode(token, settings.SECRET, algorithms=[ALGORITHM])
+    except PyJWTError:
+        return None
+
+    if payload.get("long_token") is None:
+        return None
+
+    repos = get_repositories(session, group_id=None, household_id=None)
+    token_rows = repos.api_tokens.multi_query({"token": token, "user_id": payload.get("id")})
+    if not token_rows:
+        session.rollback()
+        return None
+
+    token_row = token_rows[0]
+    stored_scopes = token_row.scopes
+    if unrestricted_scopes(stored_scopes):
+        scopes: frozenset[str] | None = None
+    else:
+        scopes = frozenset(stored_scopes or [])
+
+    # Release the read transaction, mirroring validate_long_live_token().
+    session.commit()
+    return ApiTokenPrincipal(token_id=token_row.id, scopes=scopes)
+
+
+def _scope_denied_exception(required_scope: str | None, method: str, path: str) -> HTTPException:
+    if required_scope is not None and required_scope != DENY_REQUIREMENT:
+        message = (
+            f"API token is missing the '{required_scope}' scope required for "
+            f"{method.upper()} {path}. Token scopes are intersected with the owning user's permissions."
+        )
+    else:
+        message = f"The API token's scopes do not permit {method.upper()} {path}."
+
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=ErrorResponse.respond(message=message),
+    )
+
+
+def enforce_api_token_scopes(
+    request: Request,
+    principal: ApiTokenPrincipal | None = Depends(get_api_token_principal),
+) -> None:
+    """Global API-router dependency enforcing token scopes server-side.
+
+    Runs on every ``/api`` route. It only restricts requests authenticated with a
+    *scoped* long-lived token; session auth and legacy full-access tokens pass
+    through to the route's normal authentication and authorization. Because the
+    route's own checks (``get_admin_user``, ``RequirePermission``, repository
+    scoping) still execute, the effective grant is the intersection of the token
+    scopes and the user's original permissions.
+    """
+
+    if principal is None or principal.scopes is None:
+        return
+
+    requirement = resolve_requirement(request.method, request.url.path)
+
+    if requirement == REQUIREMENT_ANY:
+        return
+    if requirement == DENY_REQUIREMENT or requirement is None:
+        raise _scope_denied_exception(None, request.method, request.url.path)
+    if scope_covers(principal.scopes, requirement):
+        return
+
+    raise _scope_denied_exception(requirement, request.method, request.url.path)
 
 
 def validate_file_token(token: str | None = None) -> Path:
